@@ -1,0 +1,3 @@
+=head1 NAME
+
+clinit - control daemon processes in cluster environment
