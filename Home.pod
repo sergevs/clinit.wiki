@@ -1,3 +1,238 @@
 =head1 NAME
 
 clinit - control daemon processes in cluster environment
+
+=head1 SYNOPSIS
+
+clinit [command] [options] [selector] ...
+
+=head1 ARGUMENTS
+
+All command-line arguments my come in any order. Each B<selector> is a colon separated
+pair host:service. Where each B<host> or B<service> can be an unique identifier, a wildcard
+or an empty string (in which case it is considered as '*').
+
+=head2 COMMANDS
+
+=over 4
+
+=item B<start>
+
+Start cluster services
+
+=item B<stop>
+
+Stop cluster services
+
+=item B<status>
+
+Query status of cluster services
+
+=item B<restart>
+
+Stop and then start selected and stopped services
+
+=item B<condrestart>
+
+Stop selected services and then start only stopped services
+
+=item B<list, ls>
+
+Display list of cluster services
+
+=item B<grouplist, gl>
+
+Display list of service groups
+
+=item B<tree>
+
+Display services dependency tree
+
+=item B<keyscan>
+
+Outputs the result of ssh-keyscan for selected hosts.
+
+=back
+
+=head2 DEFAULT CONFIGURATION FILE AND ENVIRONMENT VARIABLES
+
+The default configuration is B</etc/clinit/services.xml>
+
+B<CLINIT_CONFIG> environment variable can be used to override the location of the default configuration file.
+
+See configuration file syntax below.
+
+=head2 OPTIONS
+
+All options require a command to be specified except for B<--help>.
+
+=over 4
+ 
+=item B<-S, --services=services.xml file>
+
+Change loaded services descriptor file (default is services.xml)
+
+=item B<-j, --jobs=jobs>
+
+Specifies the number of jobs (commands) to run simultaneously. Use -j0 to disable jobs. Default value -j8.
+
+=item B<--no-deps, --nodeps>
+
+Start only services selected by selectors, don't figure out dependencies.
+
+=item B<--force-deps>
+
+Check each service dependencies even if it is running.
+
+=item B<--selected-deps>
+
+Resolve dependencies in bounds of selected services.
+Command(s) will affect ONLY selected services. Dependencies determines services start/stop order.
+
+This switch is useful to gracefully stop or start services on specified host. Complete ignoring
+dependencies (--no-deps) may cause startup errors.
+
+=item B<--no-remote=HOST>
+
+Execute commands for specified host(s) locally.
+
+To disable remote execution on several hosts it is possible to use option multiple times or specify comma or space separated list:
+--no-remote=localhost --no-remote="local,127.0.0.1 myhost"
+
+=item B<-p, --probe-count=N>
+
+Sets probe count to N before probe procedure considered to be failed. Defaults to 10.
+--probe-count=0 disables probing procedure in which case action is considerd to be successful always.
+
+=item B<--probe-delay=N>
+
+Sets delay to N seconds between probe attempts. Default 3 sec.
+
+=item B<-n, --dry-run>
+
+Do not execute commands
+
+=item B<-l, --long-list>
+
+Print more information for *list commands
+
+=item B<-a, --all>
+
+Match hidden services and groups. Without this option hidden services and groups matched only it's full names.
+
+=item B<--no-colors, --nocolors>
+
+Disable colors in output.
+
+=item B<-v, --verbose> (incremental)
+
+Print verbose messages about running commands and other debugging information.
+
+=item B<-q, --quiet>
+
+Suppress all informational messages from startup system. Not affect B<list> and B<tree> commands.
+
+=item B<-h, --help>
+
+Print brief help message and exit.
+
+=back
+
+=head2 SELECTORS
+
+Command line parameters not matched any command or option and NOT started with '-' treat as selectors.
+Selector may include wildcards '*' and '?'.
+Each selector matched against hosts, groups and full service names and determines list of services, groups
+and hosts to apply command(s).
+Selectors with ':' symbol are parsed separately and have the special meaning - [host]:[service]. Both B<host>
+and B<service> parts is optional and replaced by '*' if omitted.
+
+Default selector is 'all' - services from group 'all' or all services if no such group in services.xml.
+
+Selector may be followed by '-' sign which turns it to NEGATIVE selector (exclusion) or '+' which is implied by default.
+
+=head2 CONFIGURATION FILE
+
+The configuration is a generic XML. The required configuration must be enclosed in the B<services> element.
+Here is a sample:
+
+      <?xml version="1.0" encoding="utf-8"?>
+
+      <services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                effective_user="root"
+                effective_group="root"
+                ssh_key="/root/.ssh/id_rsa">
+       
+         <service id="mariadb" host="localhost"
+                  start="service mariadb start"
+                  stop="service mariadb  stop"
+                  status="service mariadb status">
+         </service>
+
+         <service id="httpd" host="localhost"
+                  start="service httpd start"
+                  stop="service httpd  stop"
+                  status="service httpd status">
+
+              <requires id="mariadb" host="localhost" strong="true"/> 
+         </service>
+
+        <group name="httpd">
+          <service id="httpd" host="localhost"/>
+        </group>
+
+        <group name="mariadb">
+          <service id="mariadb" host="localhost"/>
+        </group>
+
+      </services>
+ 
+=head2 CONFIGURATION FILE SYNTAX DESCRIPTION
+
+B<services> element has optional attributes:
+
+=over 6
+
+=item B<effective_user> , B<effective_group>
+
+Defines a user account and group to perform all operation. B<sudo> is used to impersonate to the required account. 
+
+=item B<ssh_key>
+ 
+Path to B<ssh> private key to access hosts.
+
+=back
+
+A service defined by B<service> element.
+
+B<service> element must have attributes:
+
+=over 6
+
+=item B<id>
+
+The service identifier, will be shown in all output.
+
+=item B<host>
+
+The host to execute commands.
+
+=item B<stop>, B<start>, B<status>
+
+Define commands to start, stop and get the status of a service 
+
+=back
+
+B<requires> is optional element to define dependency to other B<service> referenced by B<id> and B<host> attributes.
+
+B<strong> attribute defines whether service can start if dependent on service failed. If B<strong>=B<"true"> the service will not try to start.
+
+=over 6
+
+=item B<group> is optional element.
+
+B<group> defines a list of services. The group B<name> attribute can be used as argument for B<clinit> commands.
+
+=back
+
+=cut
